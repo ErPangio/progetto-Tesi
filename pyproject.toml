@@ -1,0 +1,33 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "trading-dsl"
+version = "0.1.0"
+description = "Un Domain-Specific Language per strategie di quant trading"
+authors = [{ name = "ErPangio", email = "tuo.email@example.com" }]
+readme = "README.md"
+requires-python = ">=3.10"
+
+# Dipendenze principali necessarie per eseguire il programma
+dependencies = [
+    "lark>=1.1.9",
+    "pandas>=2.0.0",
+    "numpy>=1.24.0",
+]
+
+# Dipendenze opzionali per lo sviluppo e i test
+[project.optional-dependencies]
+dev = [
+    "pytest>=7.0.0",
+]
+
+# Configurazione del framework di testing Pytest
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+python_files = "test_*.py"

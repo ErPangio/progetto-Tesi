@@ -1,0 +1,9 @@
+STRATEGY CoinFlip
+
+WHEN random > 0.5
+THEN LONG
+
+WHEN random <= 0.5
+THEN SHORT
+
+SIZE fixed(1)

@@ -1,0 +1,6 @@
+STRATEGY AlwaysShort
+
+WHEN price > 0
+THEN SHORT
+
+SIZE fixed(1)

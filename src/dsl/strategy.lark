@@ -1,0 +1,32 @@
+start: "STRATEGY" NAME rule*
+
+rule: "WHEN" condition "THEN" action   -> entry_rule
+    | "EXIT" "WHEN" condition          -> exit_rule
+    | "SIZE" sizing                    -> size_rule
+
+
+condition: expression COMPARATOR expression
+
+expression: feature                           -> feature_expr
+          | NUMBER                            -> number
+          | feature "." "ma" "(" INT ")"      -> ma
+          | feature "." "zscore" "(" INT ")"  -> zscore
+          | "abs" "(" expression ")"          -> abs_expr
+
+
+!action: "LONG" | "SHORT"
+
+sizing: "fixed" "(" INT ")"       -> fixed
+      | "percent" "(" NUMBER ")"  -> percent
+
+
+
+!feature: "price" | "volume" | "return" | "volatility"
+
+COMPARATOR: ">" | "<" | ">=" | "<=" | "=="
+NAME: /[a-zA-Z_][a-zA-Z0-9_]*/
+NUMBER: /-?\d+(\.\d+)?/
+INT: /-?\d+/
+
+%import common.WS
+%ignore WS

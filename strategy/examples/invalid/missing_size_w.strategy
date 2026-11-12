@@ -1,0 +1,4 @@
+   STRATEGY MissingSize
+
+   WHEN price > 0
+   THEN LONG

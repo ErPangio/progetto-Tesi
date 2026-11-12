@@ -1,0 +1,9 @@
+STRATEGY MovingAverageCross
+
+WHEN price.ma(10) > price.ma(30)
+THEN LONG
+
+WHEN price.ma(10) < price.ma(30)
+THEN SHORT
+
+SIZE percent(0.02)

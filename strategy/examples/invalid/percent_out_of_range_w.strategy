@@ -1,0 +1,6 @@
+   STRATEGY PercentOutOfRange
+
+   WHEN price > 0
+   THEN LONG
+
+   SIZE percent(2.5)

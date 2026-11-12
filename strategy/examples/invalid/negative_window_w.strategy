@@ -1,0 +1,6 @@
+   STRATEGY NegativeWindow
+
+   WHEN price > price.ma(-10)
+   THEN LONG
+
+   SIZE fixed(1)

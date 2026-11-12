@@ -1,0 +1,29 @@
+1. Incrocio Prezzo e Media Mobile (Trend Following)
+Questa strategia identifica l'inizio di una tendenza rialzista di mercato. Quando il prezzo corrente di uno strumento finanziario supera il valore della sua media mobile calcolata sugli ultimi 20 periodi, indica che la forza recente dei prezzi è superiore alla loro media recente. Questo segnale suggerisce di acquistare (posizione LONG) per cavalcare la spinta rialzista.
+
+2. Ritorno alla Media da Ipervenduto (Mean Reversion)
+La strategia punta a sfruttare gli eccessi ribassisti del mercato. Lo Z-score misura quanti scostamenti standard il prezzo attuale dista dalla sua media storica. Un valore dello Z-score inferiore a -2.0 segnala che il prezzo è sceso in modo anomalo ed estremo. Assumendo che il prezzo tenda a riassorbire gli eccessi e a ritornare verso il suo valore medio, si apre una posizione di acquisto (LONG) per cogliere il probabile rimbalzo.
+
+3. Ritorno alla Media da Ipercomprato (Mean Reversion)
+Operazione speculare alla precedente, concepita per intercettare gli eccessi rialzisti. Quando lo Z-score a 20 periodi supera la soglia di +2.0, significa che il prezzo è salito a livelli insolitamente elevati e statisticamente estremi. In previsione di un ritracciamento o di una correzione verso valori più sostenibili, la strategia entra in vendita allo scoperto (posizione SHORT).
+
+4. Incrocio di Medie Mobili Rapida/Lenta (Golden Cross)
+Questa tecnica confronta due orizzonti temporali differenti per confermare la nascita di un trend. La media mobile a 5 periodi (veloce) reagisce rapidamente alle ultime variazioni di prezzo, mentre la media a 20 periodi (lenta) traccia la tendenza di medio termine. Quando la media veloce attraversa dal basso verso l'alto la media lenta, viene confermata un'accelerazione del momentum rialzista, inducendo ad acquistare (LONG).
+
+5. Breakout da Deviazione Estrema (Abs Z-Score)
+Attraverso il valore assoluto dello Z-score a 20 periodi, la strategia rileva qualsiasi scostamento drastico del prezzo dalla sua media, sia che si trovi nettamente sopra +2.0 sia fortemente sotto -2.0. Poiché deviazioni così pronunciate riflettono una fase di forte sbilanciamento momentaneo e difficilmente sostenibile nel breve periodo, la regola prevede di posizionarsi al ribasso (SHORT) anticipando l'esaurimento della spinta.
+
+6. Spike di Volatilità Elevata
+La strategia monitora le fasi in cui il mercato subisce improvvisi aumenti di turbolenza. Quando la volatilità supera la soglia prefissata del 5% (0.05), significa che le oscillazioni dei prezzi sono diventate molto ampie ed elevate. Nei mercati finanziari, i picchi improvvisi di volatilità sono spesso associati a fasi di panico o di forte distribuzione; per questo motivo si sceglie di aprire una posizione SHORT.
+
+7. Contrazione di Volatilità (Accumulazione)
+Questa regola intercetta le fasi di compressione del mercato, in cui i prezzi oscillano all'interno di un intervallo estremamente stretto e la volatilità scende al di sotto dell'1% (0.01). Storicamente, a prolungati periodi di forte calma seguono spesso esplosioni direzionali dei prezzi. La strategia scommette sull'imminente rottura di questa compressione ed entra in posizione di acquisto (LONG).
+
+8. Esplosione di Volume sopra la Media
+Il volume indica la quantità di contratti o azioni scambiate e fornisce una conferma del reale interesse da parte degli operatori. Quando il volume corrente supera il valore medio dei volumi scambiati negli ultimi 10 periodi, significa che c'è un forte afflusso di capitali sul mercato. Questa iniezione di liquidità e interesse avvalora la continuazione del movimento del prezzo, generando un segnale di acquisto (LONG).
+
+9. Rendimento Anomalo Positivo (Momentum)
+Si tratta di una strategia basata sull'inerzia del movimento dei prezzi (momentum). Se il rendimento dell'ultimo periodo mostra una variazione percentuale positiva superiore al 3% (0.03), si dimostra la presenza di una spinta degli acquirenti molto forte e aggressiva. La regola presuppone che questa forza proseguirà anche nel brevissimo periodo successivo, spingendo ad acquistare (LONG).
+
+10. Anomalie di Rendimento (Assolute)
+La strategia valuta lo Z-score applicato ai rendimenti su 10 periodi. Quando il valore assoluto di questo Z-score raggiunge o supera 2.5, ci si trova di fronte a una variazione percentuale del prezzo eccezionalmente rara ed estrema rispetto alla norma recente. La strategia interpreta questo scostamento eccedente come un'anomalia temporanea destinata a riassorbirsi, aprendo di conseguenza una posizione SHORT per trarre profitto dal rientro verso i valori medi.
