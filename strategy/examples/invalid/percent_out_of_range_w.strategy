@@ -3,4 +3,4 @@
    WHEN price > 0
    THEN LONG
 
-   SIZE percent(2.5)
+   SIZE percent(2.555)

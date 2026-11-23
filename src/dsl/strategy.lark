@@ -16,7 +16,7 @@ expression: feature                           -> feature_expr
 
 !action: "LONG" | "SHORT"
 
-sizing: "fixed" "(" INT ")"       -> fixed
+sizing: "fixed" "(" NUMBER  ")"       -> fixed
       | "percent" "(" NUMBER ")"  -> percent
 
 

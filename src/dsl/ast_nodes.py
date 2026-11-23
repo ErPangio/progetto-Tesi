@@ -6,11 +6,12 @@ RuleNode
  ├── condition: BinaryCondNode
  │               ├── left: IndicatorNode
  │               │          ├── name: "SMA"
- │               │          └── args: [ IdentifierNode("close"), ConstantNode(10) ]
+ │               │          ├── source: IdentifierNode("close")  
+ │               │          └── window: 20
  │               ├── op: ">"
  │               └── right: ConstantNode(50)
  └── action: ActionNode
-                 ├── action_type: "BUY"
+                 ├── action_type: "LONG"
                  └── quantity: 100
 """
 

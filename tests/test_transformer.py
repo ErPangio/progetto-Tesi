@@ -17,7 +17,7 @@ WHEN price.ma(10) > price.ma(30)
 THEN LONG
 WHEN price.ma(10) < price.ma(30)
 THEN SHORT
-SIZE percent(0.02)
+SIZE percent(2)
 """
 
 MEAN_REVERSION = """STRATEGY MeanReversion
@@ -91,17 +91,21 @@ def test_negative_numbers_are_kept():
     assert threshold.value == -2.0
 
 
-def test_fixed_sizing_is_an_int():
+def test_fixed_sizing_is_an_float():
     strategy = parse_strategy("STRATEGY X\nWHEN price > 1\nTHEN LONG\nSIZE fixed(3)")
     assert strategy.sizing.kind == "fixed"
     assert strategy.sizing.value == 3
-    assert type(strategy.sizing.value) is int
+    assert type(strategy.sizing.value) is float
+
+def test_fixed_sizing_accepts_decimals():
+    strategy = parse_strategy("STRATEGY X\nWHEN price > 1\nTHEN LONG\nSIZE fixed(1.5)")
+    assert strategy.sizing.value == 1.5
 
 
 def test_percent_sizing_is_a_float():
     strategy = parse_strategy(MOVING_AVERAGE_CROSS)
     assert strategy.sizing.kind == "percent"
-    assert strategy.sizing.value == 0.02
+    assert strategy.sizing.value == 2
 
 
 # --- 3. Operatori e feature --------------------------------------------------

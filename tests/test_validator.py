@@ -14,7 +14,7 @@ WHEN price.ma(10) > price.ma(30)
 THEN LONG
 WHEN price.ma(10) < price.ma(30)
 THEN SHORT
-SIZE percent(0.02)
+SIZE percent(2)
 """
 
 
@@ -46,7 +46,7 @@ def test_entry_rule_message_names_the_strategy():
     assert "Pippo" in errors[0].message
 
 
-# --- 3. SIZE obbligatorio ----------------------------------------------------
+# --- 3. SIZE obbligatorio e controlli  ----------------------------------------------------
 
 def test_missing_size_is_reported():
     errors = errors_for("STRATEGY X\nWHEN price > 1\nTHEN LONG\n")
@@ -54,6 +54,14 @@ def test_missing_size_is_reported():
     assert errors[0].line == 1
     assert "SIZE" in errors[0].message
 
+def test_negative_window_should_be_reported():
+    errors = errors_for("STRATEGY X\nWHEN price.ma(-10) > 1\nTHEN LONG\nSIZE fixed(1)\n")
+    assert len(errors) == 1
+
+
+def test_percent_above_one_hundred_should_be_reported():
+    errors = errors_for("STRATEGY X\nWHEN price > 1\nTHEN LONG\nSIZE percent(150)\n")
+    assert len(errors) == 1
 
 # --- 4. EXIT WHEN non ancora supportato --------------------------------------
 
@@ -96,18 +104,68 @@ def test_validate_does_not_modify_the_strategy():
     validate(strategy)
     assert strategy == before
 
+# --- 6. Finestre degli indicatori ---------------------------------------------
 
-# --- 6. Controlli previsti dal documento e non ancora implementati ------------
-# xfail = "ci aspettiamo che fallisca". Con strict=True, quando implementeremo
-# il controllo il test passerà e pytest ci avviserà di togliere il marcatore.
+def program(entry="price > 1", size="fixed(1)"):
+    return f"STRATEGY X\nWHEN {entry}\nTHEN LONG\nSIZE {size}\n"
 
-@pytest.mark.xfail(strict=True, reason="controllo sulle finestre non ancora implementato")
-def test_negative_window_should_be_reported():
-    errors = errors_for("STRATEGY X\nWHEN price.ma(-10) > 1\nTHEN LONG\nSIZE fixed(1)\n")
+
+@pytest.mark.parametrize("expression", [
+    "price.ma(1) > 1", "price.ma(10) > 1", "price.zscore(2) > 1", "price.zscore(20) > 1",
+])
+def test_valid_windows_are_accepted(expression):
+    assert errors_for(program(expression)) == []
+
+
+@pytest.mark.parametrize("expression", [
+    "price.ma(0) > 1", "price.ma(-10) > 1",
+    "price.zscore(1) > 1", "price.zscore(0) > 1", "price.zscore(-5) > 1",
+])
+def test_invalid_windows_are_reported_with_line_and_reason(expression):
+    errors = errors_for(program(expression))
     assert len(errors) == 1
+    assert errors[0].line == 2
+    assert "finestra" in errors[0].message
 
 
-@pytest.mark.xfail(strict=True, reason="controllo sul sizing non ancora implementato")
-def test_percent_above_one_should_be_reported():
-    errors = errors_for("STRATEGY X\nWHEN price > 1\nTHEN LONG\nSIZE percent(2.5)\n")
+def test_window_is_checked_on_the_right_side_too():
+    errors = errors_for(program("price > price.ma(0)"))
+    assert len(errors) == 1 and "finestra" in errors[0].message
+
+
+def test_window_is_checked_inside_abs_and_exit_rules():
+    source = program() + "EXIT WHEN abs(price.zscore(1)) < 0.5\n"
+    messages = [error.message for error in errors_for(source)]
+    assert any("finestra" in message for message in messages)
+
+
+# --- 7. Dimensione della posizione --------------------------------------------
+
+@pytest.mark.parametrize("size", [
+    "fixed(1)", "fixed(100)", "fixed(2.0)",
+    "percent(2)", "percent(0.02)", "percent(33.33)", "percent(100)",
+])
+def test_valid_sizes_are_accepted(size):
+    assert errors_for(program(size=size)) == []
+
+
+@pytest.mark.parametrize("size", ["fixed(0)", "fixed(-1)", "fixed(1.5)"])
+def test_invalid_fixed_is_reported(size):
+    errors = errors_for(program(size=size))
     assert len(errors) == 1
+    assert errors[0].line == 4
+    assert "fixed" in errors[0].message
+
+
+@pytest.mark.parametrize("size", ["percent(0)", "percent(-5)", "percent(100.01)", "percent(150)"])
+def test_percent_out_of_range_is_reported(size):
+    errors = errors_for(program(size=size))
+    assert len(errors) == 1
+    assert errors[0].line == 4
+    assert "percent" in errors[0].message
+
+
+def test_percent_with_more_than_two_decimals_is_reported():
+    errors = errors_for(program(size="percent(2.555)"))
+    assert len(errors) == 1
+    assert "decimali" in errors[0].message

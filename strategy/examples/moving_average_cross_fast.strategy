@@ -6,4 +6,4 @@ THEN LONG
 WHEN price.ma(5) < price.ma(20)
 THEN SHORT
 
-SIZE percent(0.02)
+SIZE percent(2)

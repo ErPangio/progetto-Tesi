@@ -42,7 +42,7 @@ class ToAST(Transformer):
 
     # --- sizing -------------------------------------------------------------
     def fixed(self, meta, children):
-        return SizingNode("fixed", int(children[0]), line=meta.line)
+        return SizingNode("fixed", float(children[0]), line=meta.line)
 
     def percent(self, meta, children):
         return SizingNode("percent", float(children[0]), line=meta.line)

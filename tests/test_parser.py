@@ -19,7 +19,7 @@ WHEN price.ma(10) > price.ma(30)
 THEN LONG
 WHEN price.ma(10) < price.ma(30)
 THEN SHORT
-SIZE percent(0.02)
+SIZE percent(2)
 """
 
 
@@ -71,7 +71,7 @@ def test_parser_accepts_two_size_declarations():
     [
         pytest.param("STRATEGY X\nWHEN price.ma(-10) > 1\nTHEN LONG", id="negative_window"),
         pytest.param("STRATEGY X\nWHEN price.ma(0) > 1\nTHEN LONG", id="zero_window"),
-        pytest.param("STRATEGY X\nWHEN price > 1\nTHEN LONG\nSIZE percent(2.5)", id="percent_above_one"),
+        pytest.param("STRATEGY X\nWHEN price > 1\nTHEN LONG\nSIZE percent(250)", id="percent_above_hundred"),
         pytest.param("STRATEGY X\nWHEN price > 1\nTHEN LONG\nSIZE fixed(-1)", id="negative_fixed_size"),
     ],
 )
