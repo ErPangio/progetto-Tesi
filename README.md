@@ -11,7 +11,7 @@ in modo leggibile, per esempio:
     WHEN price.ma(10) < price.ma(30)
     THEN SHORT
 
-    SIZE percent(0.02)
+    SIZE percent(2)
 
 Il programma viene letto da un parser (Python + Lark), trasformato in un albero (AST) e
 controllato da un validatore che segnala gli errori con riga e descrizione.
@@ -65,6 +65,47 @@ pytest -v
 ```
 
 I test che usano i dati reali (`data/gold_daily.csv`) si saltano da soli se il file non c'è.
+
+## Il linguaggio
+
+Un programma ha un nome, una o più regole d'entrata e una dimensione della posizione:
+
+```
+STRATEGY MeanReversion
+
+WHEN price.zscore(10) < -2
+THEN LONG
+
+WHEN price.zscore(10) > 2
+THEN SHORT
+
+EXIT WHEN abs(price.zscore(10)) < 0.5
+
+SIZE percent(2)
+```
+
+- Feature: `price`, `volume`, `return`, `volatility` (`price` = `close`).
+- Indicatori: `ma(n)` e `zscore(n)`; funzione `abs(...)`.
+- Confronti: `>`, `<`, `>=`, `<=`, `==`, `!=`.
+- `EXIT WHEN` è una regola unica, valida sia per LONG sia per SHORT.
+- Dimensione: `SIZE fixed(n)` (quantità: unità, contratti o lotti; intero positivo) oppure
+  `SIZE percent(x)` (punti percentuali del capitale: `percent(2)` = 2%).
+
+### Regole del validatore
+
+Il validatore rifiuta un programma con riga e motivo quando:
+
+1. non ha nessuna regola d'entrata;
+2. manca `SIZE`;
+3. `ma` ha una finestra minore di 1;
+4. `zscore` ha una finestra minore di 2 (con finestra 1 la formula divide per zero);
+5. `percent` non è compreso tra 0 (escluso) e 100, oppure ha più di 2 cifre decimali;
+6. `fixed` non è un intero positivo;
+7. è presente `EXIT WHEN` (regola provvisoria: si toglie quando l'interprete la gestisce).
+
+I controlli sulle finestre valgono per ogni indicatore: anche nel lato destro di un
+confronto, dentro `abs` e nelle regole d'uscita. `SIZE` dichiarato due volte è un errore del
+transformer.
 
 ## Uso da terminale
 
@@ -142,13 +183,13 @@ formato standard.
 ## Stato e prossimi passi
 
 Fatto: grammatica (con `EXIT WHEN` a livello di sintassi), parser, AST, transformer,
-validatore di base, strategie di esempio, loader dei dati, baseline in Python puro e relativi
-test.
+validatore (regole sopra), strategie di esempio valide e non valide, loader dei dati,
+baseline in Python puro e relativi test.
 
 Da fare, in ordine:
 
-1. Controlli del validatore su finestre (`ma`, `zscore` > 0), `percent` e `fixed`.
-2. Decidere CoinFlip: `random` nella grammatica oppure moneta in Python.
+1. Decidere CoinFlip: `random` nella grammatica oppure moneta in Python.
+2. Decidere `volatility` e `return`: definirle oppure rifiutarle come non ancora supportate.
 3. Interprete dell'AST (con `EXIT WHEN`, oggi rifiutato dal validatore).
 4. Backtester con metriche.
 5. Test di equivalenza tra le strategie in Python e quelle in DSL.
@@ -158,7 +199,7 @@ Da fare, in ordine:
 Grammatica e linguaggio:
 
 - `random` non è tra le feature: `coin_flip.strategy` non parsa.
-- `volatility` è accettata dal parser ma non è ancora definita come si calcola.
+- `volatility` e `return` sono accettate dal parser ma non sono ancora definite come si calcolano.
 - Non esiste `WHEN true`: "sempre long" usa `WHEN price > 0` come condizione sempre vera.
 - Non c'è sintassi per i commenti nei file `.strategy`.
 - Il golden cross è scritto come confronto di stato (`ma(5) > ma(20)`), non come vero attraversamento.
@@ -166,18 +207,17 @@ Grammatica e linguaggio:
 
 Validatore e semantica:
 
-- `price.ma(-10)` e `SIZE percent(2.5)` passano senza errori: i due test `xfail` li segnalano
-  (e `negative_window_w`, `percent_out_of_range_w` in `strategy/examples/invalid/` danno `OK`).
 - Da decidere: cosa succede se due regole d'entrata (LONG e SHORT) sono vere nella stessa barra.
-- Da decidere: priorità tra regola d'uscita e regola d'entrata.
+- Da decidere: priorità tra regola d'uscita e regola d'entrata (nelle baseline vince l'entrata).
 - Gli errori hanno due tipi diversi: quelli di sintassi (`UnexpectedInput` di Lark) e quelli
   semantici (`DSLError`).
 - Il validatore raccoglie tutti gli errori, ma la scelta di progetto è segnalare solo il primo.
+- Possibile avviso futuro (non errore): `zscore` con finestra minore di 6 e soglia 2 non scatta mai.
 
 Dati e baseline:
 
-- `SIZE percent(0.02)` nei file `.strategy` e dimensione 1 nelle baseline non sono confrontabili:
-  da risolvere quando si scrive il backtester.
+- `SIZE percent(...)` nei file `.strategy` e dimensione 1 nelle baseline non sono confrontabili:
+  da risolvere quando si scrive il backtester (anche l'unità del P&L: punti di prezzo o dollari).
 - Le baseline prendono la posizione alla chiusura della barra del segnale, senza slittamento
   alla barra successiva: da riesaminare quando si decide la temporizzazione.
 - Lo z-score usa N−1 (campione): con finestra N il valore assoluto non supera (N−1)/√N, quindi
