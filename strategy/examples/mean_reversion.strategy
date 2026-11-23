@@ -1,0 +1,11 @@
+STRATEGY MeanReversion
+
+WHEN price.zscore(10) < -2
+THEN LONG
+
+WHEN price.zscore(10) > 2
+THEN SHORT
+
+EXIT WHEN abs(price.zscore(10)) < 0.5
+
+SIZE percent(0.02)
