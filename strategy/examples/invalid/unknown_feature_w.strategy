@@ -1,0 +1,6 @@
+STRATEGY UnknownFeature
+
+WHEN banana > 0
+THEN LONG
+
+SIZE fixed(1)

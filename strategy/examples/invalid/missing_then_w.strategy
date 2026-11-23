@@ -1,0 +1,5 @@
+STRATEGY MissingThen
+
+WHEN price > 0
+
+SIZE fixed(1)
