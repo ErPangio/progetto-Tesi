@@ -10,3 +10,5 @@ dist/
 .DS_Store
 Thumbs.db
 results/
+data/*
+!data/gold_daily.csv
