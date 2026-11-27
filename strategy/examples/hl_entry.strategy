@@ -1,0 +1,4 @@
+STRATEGY Conflitto
+WHEN hl < 98
+THEN LONG
+SIZE fixed(1)

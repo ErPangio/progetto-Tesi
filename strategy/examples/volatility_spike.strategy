@@ -1,0 +1,4 @@
+STRATEGY VolatilitySpike
+WHEN price.volatility(20) > 0.025
+THEN SHORT
+SIZE fixed(1)

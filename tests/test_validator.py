@@ -63,33 +63,33 @@ def test_percent_above_one_hundred_should_be_reported():
     errors = errors_for("STRATEGY X\nWHEN price > 1\nTHEN LONG\nSIZE percent(150)\n")
     assert len(errors) == 1
 
-# --- 4. EXIT WHEN non ancora supportato --------------------------------------
+# --- 4. EXIT WHEN ---------------------------------------------------------------
 
 EXIT_ONE = "STRATEGY X\nWHEN price > 1\nTHEN LONG\nEXIT WHEN price < 0\nSIZE fixed(1)\n"
 EXIT_TWO = "STRATEGY X\nWHEN price > 1\nTHEN LONG\nEXIT WHEN price < 0\nEXIT WHEN volume > 5\nSIZE fixed(1)\n"
 
 
-def test_exit_rule_is_reported_on_its_own_line():
-    errors = errors_for(EXIT_ONE)
+def test_one_exit_rule_is_accepted():
+    assert errors_for(EXIT_ONE) == []
+
+
+def test_several_exit_rules_are_accepted():
+    assert errors_for(EXIT_TWO) == []
+
+
+def test_exit_rule_does_not_replace_the_entry_rule():
+    errors = errors_for("STRATEGY X\nEXIT WHEN price < 0\nSIZE fixed(1)\n")
     assert len(errors) == 1
-    assert errors[0].line == 4
-    assert "EXIT WHEN" in errors[0].message
-
-
-def test_each_exit_rule_gets_its_own_error():
-    errors = errors_for(EXIT_TWO)
-    assert [error.line for error in errors] == [4, 5]
-
+    assert "regola d'entrata" in errors[0].message
 
 # --- 5. Più errori insieme ---------------------------------------------------
 
 def test_all_errors_are_collected_not_just_the_first():
     errors = errors_for("STRATEGY X\nEXIT WHEN price > 1\n")
-    assert [error.line for error in errors] == [1, 1, 2]
+    assert [error.line for error in errors] == [1, 1]
     messages = " | ".join(error.message for error in errors)
     assert "regola d'entrata" in messages
     assert "SIZE" in messages
-    assert "EXIT WHEN" in messages
 
 
 def test_errors_are_dsl_errors_with_the_line_in_the_text():
@@ -169,3 +169,95 @@ def test_percent_with_more_than_two_decimals_is_reported():
     errors = errors_for(program(size="percent(2.555)"))
     assert len(errors) == 1
     assert "decimali" in errors[0].message
+
+# --- 8. hl non ammessi--------------------------------------------
+
+@pytest.mark.parametrize("expression", [
+    "hl < 100", "hl <= 100", "hl > 100", "hl >= 100", "100 < hl", "hl > price.ma(10)",
+])
+def test_hl_with_ordering_comparators_is_accepted(expression):
+    assert errors_for(program(expression)) == []
+
+
+@pytest.mark.parametrize("expression", ["hl == 100", "100 == hl", "hl == price"])
+def test_hl_with_equality_is_reported_with_line_and_reason(expression):
+    errors = errors_for(program(expression))
+    assert len(errors) == 1
+    assert errors[0].line == 2
+    assert "hl" in errors[0].message and "==" in errors[0].message
+
+
+def test_hl_equality_is_checked_in_exit_rules():
+    source = program() + "EXIT WHEN hl == 100\n"
+    messages = [error.message for error in errors_for(source)]
+    assert any("hl non si può confrontare con ==" in message for message in messages)
+
+
+def test_equality_is_still_accepted_for_other_features():
+    assert errors_for(program("price == 100")) == []
+
+
+def test_hl_on_both_sides_is_reported():
+    errors = errors_for(program("hl > hl"))
+    assert len(errors) == 1
+    assert errors[0].line == 2
+    assert "entrambi i lati" in errors[0].message
+
+
+@pytest.mark.parametrize("expression", ["abs(hl) > 1", "abs(abs(hl)) > 1", "1 < abs(hl)"])
+def test_hl_inside_abs_is_reported(expression):
+    errors = errors_for(program(expression))
+    assert len(errors) == 1
+    assert errors[0].line == 2
+    assert "abs(hl)" in errors[0].message
+
+
+@pytest.mark.parametrize("expression", ["hl.ma(5) > 1", "1 < hl.zscore(10)"])
+def test_hl_as_indicator_source_is_reported(expression):
+    errors = errors_for(program(expression))
+    assert len(errors) == 1
+    assert errors[0].line == 2
+    assert "sorgente di un indicatore" in errors[0].message
+
+
+def test_hl_misuse_is_checked_in_exit_rules():
+    source = program() + "EXIT WHEN abs(hl) < 1\n"
+    messages = [error.message for error in errors_for(source)]
+    assert any("abs(hl)" in message for message in messages)
+
+
+@pytest.mark.parametrize("expression", ["abs(price) > 1", "price.ma(5) > hl", "hl < price.ma(5)"])
+def test_other_uses_around_hl_are_still_accepted(expression):
+    assert errors_for(program(expression)) == []
+
+
+# --- 10. volatility: finestra e sorgente ------------------------------------------
+
+
+@pytest.mark.parametrize("expression", ["price.volatility(2) > 0.01", "price.volatility(20) > 0.01"])
+def test_valid_volatility_is_accepted(expression):
+    assert errors_for(program(expression)) == []
+
+
+@pytest.mark.parametrize("expression", [
+    "price.volatility(1) > 0.01", "price.volatility(0) > 0.01", "price.volatility(-5) > 0.01",
+])
+def test_volatility_window_must_be_at_least_two(expression):
+    errors = errors_for(program(expression))
+    assert len(errors) == 1
+    assert errors[0].line == 2
+    assert "finestra" in errors[0].message
+
+
+@pytest.mark.parametrize("expression", ["volume.volatility(10) > 1", "return.volatility(10) > 1"])
+def test_volatility_only_on_price(expression):
+    errors = errors_for(program(expression))
+    assert len(errors) == 1
+    assert errors[0].line == 2
+    assert "solo su price" in errors[0].message
+
+
+def test_volatility_is_checked_in_exit_rules():
+    source = program() + "EXIT WHEN volume.volatility(10) < 1\n"
+    messages = [error.message for error in errors_for(source)]
+    assert any("solo su price" in message for message in messages)

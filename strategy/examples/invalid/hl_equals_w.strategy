@@ -1,0 +1,6 @@
+STRATEGY HlEquals
+
+WHEN hl == 100
+THEN LONG
+
+SIZE fixed(1)

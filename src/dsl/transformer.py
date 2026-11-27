@@ -33,6 +33,10 @@ class ToAST(Transformer):
         source, window = children
         return IndicatorNode("zscore", source, int(window), line=meta.line)
 
+    def volatility(self, meta, children):
+        source, window = children
+        return IndicatorNode("volatility", source, int(window), line=meta.line)
+
     def abs_expr(self, meta, children):
         return AbsNode(children[0], line=meta.line)
 

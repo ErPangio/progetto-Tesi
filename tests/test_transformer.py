@@ -117,7 +117,7 @@ def test_comparator_is_preserved(comparator):
     assert rule.condition.op == comparator
 
 
-@pytest.mark.parametrize("feature", ["price", "volume", "return", "volatility"])
+@pytest.mark.parametrize("feature", ["price", "volume", "return", "hl"])
 def test_feature_becomes_an_identifier_node(feature):
     source = f"STRATEGY X\nWHEN {feature} > 1\nTHEN LONG"
     left = parse_strategy(source).entry_rules[0].condition.left
@@ -135,6 +135,14 @@ def test_abs_wraps_the_indicator_in_the_exit_rule():
     assert isinstance(left, AbsNode)
     assert left.operand.name == "zscore"
     assert left.operand.window == 20
+
+def test_volatility_becomes_an_indicator_node():
+    source = "STRATEGY X\nWHEN price.volatility(20) > 0.02\nTHEN LONG"
+    left = parse_strategy(source).entry_rules[0].condition.left
+    assert isinstance(left, IndicatorNode)
+    assert left.name == "volatility"
+    assert left.source.name == "price"
+    assert left.window == 20
 
 
 # --- 4. Righe ----------------------------------------------------------------
