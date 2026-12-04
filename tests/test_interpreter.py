@@ -120,3 +120,16 @@ def test_always_long_matches_baseline(gold):
 
 def test_always_short_matches_baseline(gold):
     assert positions(example("always_short"), gold) == always_short(gold["close"].tolist())
+
+
+
+def test_window_longer_than_series_never_triggers():
+    # ma(5) su 3 barre non è mai definita: la condizione è sempre falsa
+    source = "STRATEGY X\nWHEN price.ma(5) > 0\nTHEN LONG\nSIZE fixed(1)\n"
+    assert positions(source, closes([1, 2, 3])) == [0, 0, 0]
+
+
+def test_constant_series_never_triggers_zscore():
+    # prezzi tutti uguali: dev. std. 0, zscore non definito, nessuna entrata
+    source = "STRATEGY X\nWHEN price.zscore(3) < -1\nTHEN LONG\nSIZE fixed(1)\n"
+    assert positions(source, closes([100] * 6)) == [0] * 6

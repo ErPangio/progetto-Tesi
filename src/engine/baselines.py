@@ -94,3 +94,27 @@ def pnl_per_interval(prices: list[float], positions: list[int], size: float = 1)
 
 def total_pnl(prices: list[float], positions: list[int], size: float = 1) -> float:
     return sum(pnl_per_interval(prices, positions, size))
+
+
+def volatility(prices: list[float], window: int) -> list[float | None]:
+    """Dev. standard (N-1) degli ultimi `window` rendimenti semplici. None finché non ci sono."""
+    returns = [None] + [b / a - 1 for a, b in zip(prices, prices[1:])]
+    out = []
+    for i in range(len(returns)):
+        w = returns[i + 1 - window : i + 1] if i + 1 >= window else None
+        if w is None or None in w:
+            out.append(None)
+        else:
+            mean = sum(w) / window
+            out.append(math.sqrt(sum((x - mean) ** 2 for x in w) / (window - 1)))
+    return out
+
+
+def volatility_spike(prices: list[float], window: int = 20, threshold: float = 0.025) -> list[int]:
+    """SHORT dalla prima barra con volatilità > soglia, poi resta SHORT (nessuna uscita)."""
+    position, out = FLAT, []
+    for v in volatility(prices, window):
+        if v is not None and v > threshold:
+            position = SHORT
+        out.append(position)
+    return out

@@ -46,3 +46,9 @@ def test_constant_series_has_no_zscore():
 
 def test_none_makes_the_window_undefined():
     assert ma([1, None, 3, 4], 2) == [None, None, None, 3.5]
+
+
+def test_window_longer_than_series_is_all_undefined():
+    prices = [100, 102, 101]
+    for indicator in (ma, zscore, volatility):
+        assert indicator(prices, 5) == [None, None, None]

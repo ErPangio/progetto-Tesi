@@ -24,7 +24,6 @@ strategies = {
 
 out_dir = Path("results")
 out_dir.mkdir(exist_ok=True)
-
 positions = pd.DataFrame({"timestamp": df["timestamp"], "close": df["close"], **strategies})
 positions.to_csv(out_dir / "baselines_positions.csv", index=False, date_format="%Y-%m-%d")
 

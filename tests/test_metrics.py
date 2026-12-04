@@ -77,3 +77,14 @@ def test_sharpe_undefined_cases():
     assert sharpe([10_000.0] * 5) is None
     assert sharpe([10_000.0, 10_010.0]) is None
     assert sharpe([]) is None
+
+
+def test_constant_series_without_trades_has_flat_equity_and_undefined_metrics():
+    r = run_backtest([100.0] * 6, [0] * 6, "fixed", 1)
+
+    assert r.equity == [100_000.0] * 6
+    assert n_trades(r.trades) == 0
+    assert max_drawdown(r.equity) == 0
+    assert max_drawdown_pct(r.equity) == 0
+    assert win_rate(r.trades) is None      # 0 operazioni: 0 ÷ 0 non è definito
+    assert sharpe(r.equity) is None        # dev. std. 0: 0 ÷ 0 non è definito

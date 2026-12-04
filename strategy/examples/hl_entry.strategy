@@ -1,4 +1,4 @@
 STRATEGY Conflitto
-WHEN hl < 98
+WHEN hl < price.zscore(2)
 THEN LONG
 SIZE fixed(1)
