@@ -1,43 +1,27 @@
-## Descrizione
+# L'inventore di strategie
 
-**L'inventore di strategie** è un piccolo linguaggio (DSL) per descrivere strategie di trading
-in modo leggibile, per esempio:
-
-    STRATEGY MovingAverageCross
-
-    WHEN price.ma(10) > price.ma(30)
-    THEN LONG
-
-    WHEN price.ma(10) < price.ma(30)
-    THEN SHORT
-
-    SIZE percent(2)
-
-Il programma viene letto da un parser (Python + Lark), trasformato in un albero (AST),
-controllato da un validatore che segnala gli errori con riga e descrizione ed eseguito da un
-interprete che produce la posizione (LONG, SHORT o FLAT) a ogni barra. Il backtester con le
-metriche è la prossima fase del progetto.
-
-Accanto al linguaggio ci sono le **baseline**: le stesse strategie scritte direttamente in
-Python puro (sempre long, sempre short, lancio della moneta, mean reversion, incrocio di
-medie mobili). Servono come riferimento indipendente: i test confrontano le posizioni
-dell'interprete con quelle delle baseline (sempre long, sempre short, mean reversion e
-incrocio di medie mobili).
-
-Progetto di tesi triennale. Il backtest serve a confrontare strategie, non a prevedere
-guadagni futuri.
-
-## Struttura del progetto
+Un piccolo linguaggio (DSL) per descrivere strategie di trading in modo leggibile, e il programma che le legge, le controlla, le esegue sui prezzi storici e ne calcola le metriche. Progetto di tesi triennale: il backtest serve a **confrontare** strategie, non a prevedere guadagni futuri.
 
 ```
-src/dsl/            grammatica (strategy.lark), parser, AST, transformer, validatore
-src/engine/         dati (loader.py), baseline in Python puro, indicatori (indicators.py), interprete (interpreter.py)
-strategy/           file .strategy (examples/ e examples/invalid/ per esempi e casi di prova)
-scripts/            conversione dei dati e script per le baseline
-tests/              test automatici (pytest)
-check_strategies.py controllo di parser e validatore su una cartella di file .strategy
-data/               dati storici di sviluppo (gold_daily.csv); results/ non è nel repository
+STRATEGY MovingAverageCross
+
+WHEN price.ma(10) > price.ma(30)
+THEN LONG
+
+WHEN price.ma(10) < price.ma(30)
+THEN SHORT
+
+SIZE percent(2)
 ```
+
+La strada che fa un programma:
+
+```
+file .strategy → parser (Python + Lark) → AST → validatore → interprete → backtester → metriche
+                                                 (errori con riga e motivo)  (LONG/SHORT/FLAT)
+```
+
+Accanto al linguaggio ci sono le **baseline**: le stesse strategie scritte direttamente in Python puro. Servono come riferimento indipendente: i test confrontano posizioni e P&L del DSL con quelli delle baseline.
 
 ## Installazione
 
@@ -60,13 +44,77 @@ Installa il progetto con le dipendenze di sviluppo:
 pip install -e ".[dev]"
 ```
 
-Verifica che tutto funzioni:
+## Comandi
+
+Tutti i comandi si lanciano dalla **cartella principale** del progetto.
+
+| Cosa vuoi fare | Comando |
+|---|---|
+| Lanciare tutti i test | `pytest -v` |
+| Lanciare un solo file di test | `pytest tests/test_equivalence.py` |
+| Controllare le strategie valide | `python check_strategies.py strategy/examples` |
+| Controllare le strategie con errori | `python check_strategies.py strategy/examples/invalid` |
+| Backtest di tutte le strategie di una cartella | `python -m scripts.save_backtest_table data/gold_daily.csv strategy/examples` |
+| Stesso backtest sulle ultime 60 barre | `python -m scripts.save_backtest_table data/gold_daily.csv strategy/examples 60` |
+| Baseline in Python puro (prove veloci) | `python scripts/run_baseline.py data/gold_daily.csv 42 60` |
+| Salvare le tabelle delle baseline | `python scripts/save_baseline_table.py data/gold_daily.csv 42` |
+| Convertire un CSV scaricato | `python scripts/convert_to_standard.py data/DateOpen.csv data/gold_daily.csv` |
+
+### Controllare le strategie
+
+`check_strategies.py` legge i file `.strategy` di una cartella (senza scendere nelle sottocartelle) e stampa per ognuno:
+
+- `OK`: sintassi valida e nessun errore del validatore;
+- `SINTASSI: riga N, colonna M`: il parser non riesce a leggere il programma;
+- `ERRORI: [...]`: il programma è ben formato ma il validatore lo rifiuta, con riga e motivo.
+
+`coin_flip.strategy` dà `SINTASSI` di proposito: la moneta esiste solo in Python.
+
+### Backtest di tutte le strategie
+
+Per ogni file `.strategy` della cartella: lettura, validazione, posizioni, backtest e metriche. I file che non parsano o non passano il validatore vengono saltati con un messaggio. Il risultato è stampato e salvato in `results/backtest_summary.csv` (la cartella `results/` non è nel repository), con le colonne:
+
+`strategy, trades, final_equity, return_pct, max_drawdown, max_drawdown_pct, win_rate, win_rate_gross, avg_duration, sharpe`
+
+I parametri sono in cima a `scripts/save_backtest_table.py`: capitale iniziale 100.000, costo 0, `point_value` 1, 252 periodi all'anno. Una strategia senza operazioni ha le metriche vuote (`None`).
+
+### Eseguire una strategia dal codice
+
+Posizioni a ogni barra (`1` LONG, `-1` SHORT, `0` FLAT) e barre in conflitto:
 
 ```
-pytest -v
+python -c "import pandas as pd; from src.dsl.parser import parse_strategy; from engine.interpreter import run; r = run(parse_strategy(open('strategy/examples/mean_reversion.strategy').read()), pd.read_csv('data/gold_daily.csv')); print(r.positions[:20], r.conflicts)"
 ```
 
-I test che usano i dati reali (`data/gold_daily.csv`) si saltano da soli se il file non c'è.
+Backtest e metriche di una sola strategia, con un costo di 0,5 punti per unità e per lato:
+
+```python
+import pandas as pd
+from src.dsl.parser import parse_strategy
+from engine.interpreter import run
+from engine.backtester import run_backtest
+from engine import metrics
+
+df = pd.read_csv("data/gold_daily.csv")
+s = parse_strategy(open("strategy/examples/moving_average_cross.strategy").read())
+positions = run(s, df).positions
+r = run_backtest(df["close"].tolist(), positions, s.sizing.kind, s.sizing.value,
+                 initial_capital=100_000, cost_points=0.5)
+print(r.equity[-1], r.total_return, metrics.n_trades(r.trades), metrics.sharpe(r.equity))
+```
+
+## Struttura del progetto
+
+```
+src/dsl/            grammatica (strategy.lark), parser, AST, transformer, validatore
+src/engine/         loader dei dati, indicatori, interprete, backtester, metriche, baseline
+strategy/           file .strategy (examples/ e examples/invalid/ per esempi e casi di prova)
+scripts/            tabella del backtest, baseline, conversione dei dati
+tests/              test automatici (pytest)
+check_strategies.py controllo di parser e validatore su una cartella
+data/               dati storici di sviluppo (gold_daily.csv)
+results/            output generati (non è nel repository)
+```
 
 ## Il linguaggio
 
@@ -86,182 +134,77 @@ EXIT WHEN abs(price.zscore(10)) < 0.5
 SIZE percent(2)
 ```
 
-- Feature: `price` (= `close`), `volume`, `return` (rendimento semplice, `price[t] / price[t-1] - 1`)
-  e `hl`, la coppia `high`/`low` della barra: un confronto con `hl` è vero se lo soddisfa almeno
-  uno dei due valori (`hl < x` equivale a `low < x`, `hl > x` a `high > x`); `==` non è ammesso.
-- Indicatori: `feature.ma(n)`, `feature.zscore(n)` e `price.volatility(n)` (deviazione standard
-  degli ultimi n rendimenti, con N−1, giornaliera e non annualizzata); funzione `abs(...)`.
-- Confronti: `>`, `<`, `>=`, `<=`, `==`.
-- `EXIT WHEN` è una regola unica, valida sia per LONG sia per SHORT.
-- Dimensione: `SIZE fixed(n)` (quantità: unità, contratti o lotti; intero positivo) oppure
-  `SIZE percent(x)` (punti percentuali del capitale: `percent(2)` = 2%).
+- **Feature:** `price` (= `close`), `volume`, `return` (rendimento semplice, `price[t] / price[t-1] - 1`) e `hl`, la coppia `high`/`low` della barra: un confronto con `hl` è vero se lo soddisfa almeno uno dei due valori (`hl < x` equivale a `low < x`, `hl > x` a `high > x`); `==` non è ammesso.
+- **Indicatori:** `feature.ma(n)`, `feature.zscore(n)` e `price.volatility(n)` (deviazione standard degli ultimi n rendimenti, con N−1, giornaliera e non annualizzata); funzione `abs(...)`.
+- **Confronti:** `>`, `<`, `>=`, `<=`, `==`.
+- **Uscita:** `EXIT WHEN` è una regola unica, valida sia per LONG sia per SHORT.
+- **Dimensione:** `SIZE fixed(n)` (quantità: unità, contratti o lotti; intero positivo) oppure `SIZE percent(x)` (punti percentuali del capitale: `percent(2)` = 2%).
 
-Come viene eseguito un programma, barra per barra:
+### Come viene eseguito un programma
 
-- entrata e uscita avvengono alla chiusura della barra in cui la condizione è vera;
-- se una condizione ha un valore non definito (per esempio una media mobile senza abbastanza
-  barre), è falsa;
-- se entrata e uscita sono vere insieme, vince l'entrata; un'entrata opposta inverte la
-  posizione direttamente;
-- se una regola LONG e una SHORT sono vere insieme, la posizione diventa FLAT e la barra
-  viene registrata come conflitto;
-- c'è una sola posizione alla volta.
+- Entrata e uscita avvengono alla chiusura della barra in cui la condizione è vera.
+- Una condizione con un valore non definito (per esempio una media mobile senza abbastanza barre) è falsa.
+- Entrata e uscita vere insieme: vince l'entrata. Un'entrata opposta inverte la posizione direttamente (conta come due operazioni).
+- Una regola LONG e una SHORT vere insieme: la posizione diventa FLAT e la barra è registrata come conflitto.
+- C'è una sola posizione alla volta.
+
+### Backtester e metriche
+
+- Capitale iniziale e `point_value` espliciti; P&L in punti di prezzo.
+- `percent(x)` si calcola sul capitale corrente (capitale composto), quantità frazionaria fissata all'entrata.
+- Costo di transazione `cost_points`: per unità e per lato, addebitato alla chiusura; zero di default.
+- Una posizione aperta a fine serie viene chiusa all'ultimo prezzo.
+- Metriche: numero di operazioni, win rate netto e lordo, durata media (in barre), drawdown massimo (assoluto e in %, sull'equity di chiusura), Sharpe annualizzato (N−1), rendimento cumulato.
+- Quando una metrica non si può calcolare (nessuna operazione, deviazione standard zero) vale `None`, non 0.
 
 ### Regole del validatore
 
 Il validatore rifiuta un programma con riga e motivo quando:
 
 1. non ha nessuna regola d'entrata;
-2. manca `SIZE`;
+2. manca `SIZE` (dichiarato due volte è un errore del transformer);
 3. `ma` ha una finestra minore di 1;
-4. `zscore` o `volatility` hanno una finestra minore di 2 (con finestra 1 la formula divide per zero);
+4. `zscore` o `volatility` hanno una finestra minore di 2;
 5. `volatility` ha una sorgente diversa da `price`;
 6. `percent` non è compreso tra 0 (escluso) e 100, oppure ha più di 2 cifre decimali;
 7. `fixed` non è un intero positivo;
-8. `hl` è usata in un modo non ammesso: con `==`, su entrambi i lati di un confronto, dentro
-   `abs(...)` o come sorgente di un indicatore.
+8. `hl` è usata in un modo non ammesso: con `==`, su entrambi i lati, dentro `abs(...)` o come sorgente di un indicatore.
 
-I controlli sulle finestre valgono per ogni indicatore: anche nel lato destro di un
-confronto, dentro `abs` e nelle regole d'uscita. `SIZE` dichiarato due volte è un errore del
-transformer. Il validatore guarda solo il programma e non i dati: se la strategia usa `volume`
-o `hl` e nel dataset mancano le colonne `volume`, `high` o `low`, l'errore viene
-dall'interprete quando parte.
-
-## Uso da terminale
-
-Tutti i comandi si lanciano dalla cartella principale del progetto.
-
-### Controllare le strategie
-
-`check_strategies.py` legge tutti i file `.strategy` di una cartella (senza scendere nelle
-sottocartelle) e li passa a parser e validatore:
-
-```
-python check_strategies.py strategy/examples
-python check_strategies.py strategy/examples/invalid
-```
-
-Per ogni file stampa uno di questi esiti:
-
-- `OK`: il programma è sintatticamente valido e il validatore non trova errori.
-- `SINTASSI: riga N, colonna M`: il parser non riesce a leggere il programma.
-- `ERRORI: [...]`: il programma è ben formato ma il validatore lo rifiuta, con riga e motivo.
-
-Un solo file, dalla riga di comando:
-
-```
-python -c "from src.dsl.parser import parse_strategy; from src.dsl.validator import validate; print(validate(parse_strategy(open('strategy/examples/always_long.strategy').read())))"
-```
-
-`[]` significa nessun errore.
-
-### Eseguire una strategia
-
-Per eseguire una strategia sui dati e vedere le posizioni (`1` LONG, `-1` SHORT, `0` FLAT) e le
-barre in conflitto (qui le prime 20 barre di `data/gold_daily.csv`):
-
-```
-python -c "import pandas as pd; from src.dsl.parser import parse_strategy; from engine.interpreter import run; r = run(parse_strategy(open('strategy/examples/mean_reversion.strategy').read()), pd.read_csv('data/gold_daily.csv')); print(r.positions[:20], r.conflicts)"
-```
-
-Il backtester (P&L, equity curve, metriche) non esiste ancora.
-
-### Eseguire le baseline
-
-Servono i dati nel formato standard (vedi sotto). Il seed del lancio della moneta e il
-numero di barre sono facoltativi:
-
-```
-python scripts/run_baseline.py data/gold_daily.csv 42 60
-python scripts/save_baseline_table.py data/gold_daily.csv 42
-```
-
-- `run_baseline.py file.csv [seed] [ultime_n]`: stampa barre, prezzi e P&L di ogni baseline,
-  più una tabella di media mobile e z-score per controllare i calcoli a mano.
-- `save_baseline_table.py file.csv [seed] [ultime_n]`: scrive in `results/` la posizione presa
-  da ogni baseline a ogni barra (`baselines_positions.csv`) e il riepilogo
-  (`baselines_summary.csv`).
-
-Convenzioni delle baseline: la posizione si prende alla chiusura della barra in cui scatta il
-segnale; P&L di un intervallo = posizione della barra precedente × variazione di prezzo;
-dimensione 1, nessun costo. Un P&L positivo in un solo periodo non dice niente sul futuro.
+Il validatore guarda solo il programma e non i dati: se la strategia usa `volume` o `hl` e nel dataset mancano le colonne `volume`, `high` o `low`, l'errore viene dall'interprete quando parte.
 
 ## Formato dei dati
 
-Il repository contiene solo `data/gold_daily.csv`, il dataset di sviluppo già nel formato
-standard (fonte e condizioni d'uso da verificare). Altri dati si scaricano da un sito di dati
-storici e si convertono nel formato standard del progetto, un CSV con:
+Il repository contiene solo `data/gold_daily.csv` (future sull'oro `GC=F`, giornaliero, 252 barre dal 13/11/2025 al 13/11/2026), già nel formato standard. Fonte e condizioni d'uso sono da verificare. Il formato è un CSV con:
 
-- `timestamp` (obbligatoria), in ISO 8601: `2026-11-13` per dati giornalieri, oppure
-  `2026-11-13 14:30:00` per dati intraday, in UTC;
+- `timestamp` (obbligatoria), in ISO 8601: `2026-11-13` per dati giornalieri, `2026-11-13 14:30:00` per dati intraday, in UTC;
 - `close` (obbligatoria);
 - `open`, `high`, `low`, `volume` (facoltative);
 - cella vuota per un dato mancante;
 - una sola serie e una sola frequenza per file;
-- righe in ordine crescente di tempo (dalla più vecchia), senza timestamp duplicati;
+- righe in ordine crescente di tempo, senza timestamp duplicati;
 - nessuna colonna extra: il loader si ferma con un errore chiaro.
 
-Nel DSL, `price` significa `close`. Per convertire un CSV scaricato (colonne `Date, Open, High,
-Low, Close, Adj Close, Volume`):
+Nel DSL `price` significa `close`. `scripts/convert_to_standard.py` converte un CSV scaricato con colonne `Date, Open, High, Low, Close, Adj Close, Volume`; va adattato se il formato è diverso.
 
-```
-python scripts/convert_to_standard.py data/DateOpen.csv data/gold_daily.csv
-```
+## Test
 
-Lo script va adattato se il file scaricato ha un formato diverso. `adj_close` non fa parte del
-formato standard.
+I test coprono parser, AST, transformer, validatore, indicatori, interprete, backtester e metriche, con valori calcolati a mano. In più:
 
-## Stato e prossimi passi
+- **casi limite:** finestra più lunga della serie, serie costante, nessuna operazione, posizione aperta a fine serie;
+- **riproducibilità:** due esecuzioni identiche danno risultati identici, e la moneta con lo stesso seed dà le stesse posizioni;
+- **equivalenza:** su 6 strategie di esempio le posizioni e il P&L del DSL coincidono con quelli delle baseline in Python puro (a dimensione 1, senza costi).
 
-Fatto: grammatica, parser, AST, transformer, validatore, indicatori (`ma`, `zscore`,
-`volatility`, `return`), interprete con `EXIT WHEN` e `hl`, strategie di esempio valide e non
-valide, loader dei dati, baseline in Python puro e relativi test. Le posizioni dell'interprete
-coincidono con quelle delle baseline su sempre long, sempre short, mean reversion e incrocio di
-medie mobili.
+I test che usano `data/gold_daily.csv` si lanciano dalla cartella principale.
 
-Da fare, in ordine:
+## Limiti noti
 
-1. Backtester con costi e dimensione della posizione, e metriche.
-2. Test di equivalenza completo tra le strategie in Python e quelle in DSL.
-3. Interfaccia da terminale e grafici.
-
-## Incongruenze note da sistemare
-
-Grammatica e linguaggio:
-
-- `random` non è tra le feature: `coin_flip.strategy` non parsa (la moneta resta solo in Python).
-- Non esiste `WHEN true`: "sempre long" usa `WHEN price > 0` come condizione sempre vera.
-- Non c'è sintassi per i commenti nei file `.strategy`.
-- Il golden cross è scritto come confronto di stato (`ma(5) > ma(20)`), non come vero attraversamento.
-- Le strategie 6 e 7 di `strategy/examples/strats.txt` (volatilità) hanno soglie (0.05 e 0.01) da
-  rivedere: sul dataset dell'oro la prima non scatta mai.
-
-Validatore e semantica:
-
-- Gli errori hanno due tipi diversi: quelli di sintassi (`UnexpectedInput` di Lark) e quelli
-  semantici (`DSLError`).
-- Il validatore raccoglie tutti gli errori, ma la scelta di progetto è segnalare solo il primo.
-- Il controllo che le colonne del dataset esistano (`volume`, `high`, `low`) è nell'interprete e non
-  nel validatore: passare le colonne al validatore sarebbe un'estensione.
-- Possibile avviso futuro (non errore): `zscore` con finestra minore di 6 e soglia 2 non scatta mai.
-
-Esecuzione e dati:
-
-- Entrata e uscita alla chiusura della barra nascondono la perdita di uno stop toccato dentro la
-  candela: è un limite dichiarato. Punti di esecuzione dentro la candela (una variabile `order`)
-  sono un'estensione futura.
-- Il loader non controlla che valga `low <= open, close <= high`, su cui si basa `hl`.
-- Il formato dell'avviso di conflitto è per ora la lista delle barre (`conflicts`).
-- `SIZE percent(...)` nei file `.strategy` e dimensione 1 nelle baseline non sono confrontabili:
-  da risolvere quando si scrive il backtester (anche l'unità del P&L: punti di prezzo o dollari).
-- Lo z-score usa N−1 (campione): con finestra N il valore assoluto non supera (N−1)/√N, quindi
-  la soglia ±2 non scatta mai con finestre sotto 6. La stessa convenzione vale per `volatility`.
-- La lista delle strategie delle baseline è scritta sia in `run_baseline.py` sia in
-  `save_baseline_table.py`.
-
-Codice e struttura:
-
-- `LogicalCondNode` e `ParameterDeclNode` non sono usati: la grammatica non ha operatori logici né parametri.
-- Il codice di `src/dsl/` e dei test importa con `from src.dsl...`, mentre `src/engine/`
-  si importa come `engine`: funziona lanciando i comandi dalla cartella principale.
-- Nei commenti di `ast_nodes.py` e in un test restano riferimenti a `BUY`, valore non ammesso dal DSL.
+- **Esecuzione alla chiusura:** ottimistica; uno stop toccato dentro la candela non si vede. Il drawdown guarda solo le chiusure.
+- **Costi:** un solo parametro cumulativo. Non ci sono commissione percentuale, swap, slippage variabile, valuta, tasse.
+- **Dati:** un solo strumento, 252 giorni, un solo periodo. `GC=F` è una serie continua di un future, di cui non è verificato il trattamento del rollover. Lo Sharpe su un anno è molto instabile.
+- **Linguaggio:** niente `AND`/`OR`/`NOT`, valori passati, stop loss, take profit, più posizioni insieme, più asset. Non c'è sintassi per i commenti nei file `.strategy`.
+- **Colonne:** il controllo che il dataset abbia `high`, `low` o `volume` è nell'interprete, non nel validatore.
+- **Conflitti:** l'avviso è per ora la lista delle barre (`conflicts`).
+- `coin_flip.strategy` non parsa: la moneta resta solo in Python.
+- Lo z-score usa N−1: con finestra N il valore assoluto non supera (N−1)/√N, quindi la soglia ±2 non scatta mai con finestre sotto 6.
+- `LogicalCondNode` e `ParameterDeclNode` non sono usati; restano riferimenti a `BUY` in `ast_nodes.py` e in un test.
+- `src/dsl/` si importa come `from src.dsl...`, `src/engine/` come `engine`: funziona dalla cartella principale.
